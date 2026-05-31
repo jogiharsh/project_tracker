@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SiteTrack Pro — Multi-Project Construction Portal</title>
+
+<!--
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                     SITETRACK PRO — SETUP INSTRUCTIONS                      ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                              ║
+║  GOOGLE CLOUD SETUP (One-time, ~10 minutes)                                  ║
+║  ──────────────────────────────────────────                                  ║
+║  1. Go to: https://console.cloud.google.com/                                 ║
+║  2. Create a new project (e.g. "SiteTrack Portal")                           ║
+║  3. Enable these APIs (APIs & Services → Library):                           ║
+║       • Google Drive API                                                     ║
+║       • Google Sheets API                                                    ║
+║       • Google Picker API                                                    ║
+║  4. Create OAuth 2.0 Credentials:                                            ║
+║       APIs & Services → Credentials → Create Credentials → OAuth Client ID  ║
+║       Application type: Web application                                      ║
+║       Authorized JS origins: http://localhost (for local use)                ║
+║                              https://yourdomain.com (if hosted)              ║
+║       Copy the CLIENT ID → paste into GOOGLE_CLIENT_ID below                ║
+║  5. Create an API Key:                                                       ║
+║       APIs & Services → Credentials → Create Credentials → API Key          ║
+║       Restrict it to: Drive API, Sheets API, Picker API                     ║
+║       Copy the API KEY → paste into GOOGLE_API_KEY below                    ║
+║  6. OAuth Consent Screen:                                                    ║
+║       Set to "External", add your Gmail as a test user                      ║
+║                                                                              ║
+║  HOW DATA IS STORED                                                          ║
+║  ──────────────────                                                          ║
+║  • A root folder "SiteTrack Projects" is created in YOUR Google Drive       ║
+║  • Each project gets its own subfolder                                       ║
+║  • Inside each project folder:                                               ║
+║      📄 project_data.json  — stages, diary entries, invoices, consultants   ║
+║      📁 Photos/            — all site photos organised by date               ║
+║      📁 Documents/         — plans, certificates, contracts                  ║
+║  • You can access, share, backup all data directly from Google Drive         ║
+║                                                                              ║
+║  SHARING A PROJECT WITH YOUR TEAM                                            ║
+║  ─────────────────────────────────                                           ║
+║  Share the project subfolder in Google Drive with any collaborator.         ║
+║  They open this HTML file, sign in, and see the shared project.             ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+-->
+
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #0a0b0e;
+  --surface: #111318;
+  --card: #181b22;
+  --card2: #1e2230;
+  --border: #252a38;
+  --border2: #2e3448;
+  --accent: #f5a623;
+  --accent-dim: rgba(245,166,35,0.12);
+  --green: #3dd68c;
+  --green-dim: rgba(61,214,140,0.12);
+  --blue: #5b8ef0;
+  --blue-dim: rgba(91,142,240,0.12);
+  --red: #e05c5c;
+  --red-dim: rgba(224,92,92,0.12);
+  --purple: #a78bfa;
+  --text: #e8eaf2;
+  --muted: #6b7280;
+  --muted2: #9ca3af;
+  --font-h: 'Bebas Neue', sans-serif;
+  --font-b: 'DM Sans', sans-serif;
+  --font-m: 'JetBrains Mono', monospace;
+  --radius: 12px;
+  --sidebar: 256px;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-b);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE TEXTURE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.4;
+}
+
+/* ══════════════════ AUTH SCREEN ══════════════════ */
+#auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+#auth-screen::before {
+  content: '';
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245,166,35,0.06) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.auth-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 52px 48px;
+  width: 440px;
+  max-width: 95vw;
+  text-align: center;
+  position: relative;
+  animation: fadeUp 0.6s ease both;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.auth-logo {
+  font-family: var(--font-h);
+  font-size: 48px;
+  letter-spacing: 4px;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.auth-tagline {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.auth-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 32px 0;
+}
+
+.auth-desc {
+  font-size: 14px;
+  color: var(--muted2);
+  line-height: 1.7;
+  margin-bottom: 28px;
+}
+
+.btn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 20px;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-b);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-google:hover {
+  border-color: var(--accent);
+  background: var(--card2);
+}
+
+.google-icon {
+  width: 20px; height: 20px;
+  flex-shrink: 0;
+}
+
+.auth-note {
+  margin-top: 20px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.auth-setup-banner {
+  background: var(--accent-dim);
+  border: 1px solid rgba(245,166,35,0.25);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 12px;
+  color: var(--muted2);
+  margin-bottom: 20px;
+  text-align: left;
+  line-height: 1.7;
+}
+
+.auth-setup-banner strong { color: var(--accent); }
+.auth-setup-banner a { color: var(--accent); }
+
+/* ══════════════════ APP LAYOUT ══════════════════ */
+#app { display: none; min-height: 100vh; }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  position: fixed;
+  left: 0; top: 0; bottom: 0;
+  width: var(--sidebar);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  z-index: 90;
+  overflow: hidden;
+}
+
+.sidebar-top {
+  padding: 24px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-logo {
+  font-family: var(--font-h);
+  font-size: 24px;
+  letter-spacing: 3px;
+  color: var(--accent);
+}
+
+.sidebar-sub {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+
+/* Project switcher */
+.project-switcher {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.project-switcher-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+  padding: 0 8px;
+  margin-bottom: 6px;
+}
+
+.project-list { display: flex; flex-direction: column; gap: 3px; }
+
+.project-item {
+  padding: 9px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.project-item:hover { background: var(--card); }
+.project-item.active { background: var(--accent-dim); }
+
+.project-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.project-item-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-item-addr {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-new-project {
+  width: 100%;
+  padding: 8px;
+  background: none;
+  border: 1px dashed var(--border2);
+  border-radius: 9px;
+  color: var(--muted);
+  font-family: var(--font-b);
+  font-size: 12px;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: all 0.2s;
+}
+
+.btn-new-project:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Nav */
+nav { flex: 1; padding: 12px; overflow-y: auto; }
+
+.nav-section {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 12px 10px 4px;
+  font-weight: 600;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted2);
+  transition: all 0.15s;
+  margin-bottom: 1px;
+}
+
+.nav-item:hover { background: var(--card); color: var(--text); }
+.nav-item.active { background: var(--accent-dim); color: var(--accent); font-weight: 600; }
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+/* User */
+.sidebar-user {
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.user-info { flex: 1; min-width: 0; }
+.user-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-email { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.btn-signout {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px;
+  border-radius: 6px;
+  transition: color 0.2s;
+}
+
+.btn-signout:hover { color: var(--red); }
+
+/* ── MAIN ── */
+.main {
+  margin-left: var(--sidebar);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  position: sticky; top: 0; z-index: 80;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar-left { display: flex; align-items: center; gap: 16px; }
+.topbar-title { font-family: var(--font-h); font-size: 20px; letter-spacing: 2px; }
+.topbar-project { font-size: 12px; color: var(--muted); background: var(--card); padding: 4px 12px; border-radius: 99px; border: 1px solid var(--border); }
+
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+
+.sync-status {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sync-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.sync-dot.syncing { background: var(--accent); }
+.sync-dot.offline { background: var(--red); animation: none; }
+
+.content { padding: 28px 32px; flex: 1; }
+
+/* ── PANELS ── */
+.panel { display: none; }
+.panel.active { display: block; animation: fadeIn 0.2s ease; }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── COMMON COMPONENTS ── */
+.btn {
+  padding: 9px 18px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-family: var(--font-b);
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.18s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-primary { background: var(--accent); color: #0a0b0e; }
+.btn-primary:hover { background: #ffc04a; transform: translateY(-1px); }
+.btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+.btn-ghost { background: transparent; color: var(--muted2); }
+.btn-ghost:hover { color: var(--text); background: var(--card); }
+.btn-sm { padding: 5px 12px; font-size: 11px; }
+.btn-danger { background: var(--red); color: #fff; }
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.section-title { font-family: var(--font-h); font-size: 18px; letter-spacing: 1px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+/* ── STATS ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+.stat-card.amber::after { background: linear-gradient(90deg, var(--accent), #ffd166); }
+.stat-card.green::after { background: linear-gradient(90deg, var(--green), #06d6a0); }
+.stat-card.blue::after { background: linear-gradient(90deg, var(--blue), #818cf8); }
+.stat-card.red::after { background: linear-gradient(90deg, var(--red), #f97316); }
+
+.stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+.stat-value { font-family: var(--font-h); font-size: 34px; margin-top: 6px; line-height: 1; }
+.stat-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+.progress-bar { height: 4px; background: var(--border); border-radius: 99px; margin-top: 10px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), #ffd166); transition: width 0.6s ease; }
+
+/* ── STAGE CARDS ── */
+.stages-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.stage-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  transition: all 0.2s;
+}
+
+.stage-card:hover { border-color: var(--border2); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+
+.stage-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.stage-emoji { font-size: 22px; }
+
+.badge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; padding: 3px 8px; border-radius: 99px; text-transform: uppercase; }
+.badge-done { background: var(--green-dim); color: var(--green); }
+.badge-active { background: var(--accent-dim); color: var(--accent); }
+.badge-pending { background: rgba(107,114,128,0.15); color: var(--muted2); }
+.badge-issue { background: var(--red-dim); color: var(--red); }
+
+.stage-name { font-weight: 700; font-size: 14px; margin-bottom: 3px; }
+.stage-contractor { font-size: 11px; color: var(--muted); }
+.stage-dates { font-size: 10px; color: var(--muted); font-family: var(--font-m); margin-top: 8px; }
+.stage-actions { display: flex; gap: 6px; margin-top: 12px; }
+
+/* ── DIARY ── */
+.diary-list { display: flex; flex-direction: column; gap: 12px; }
+
+.diary-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 16px;
+}
+
+.diary-date-col { border-right: 1px solid var(--border); padding-right: 16px; text-align: center; }
+.diary-day { font-family: var(--font-h); font-size: 28px; color: var(--accent); line-height: 1; }
+.diary-month { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+.diary-title { font-weight: 700; font-size: 14px; margin-bottom: 5px; }
+.diary-meta { display: flex; gap: 14px; font-size: 11px; color: var(--muted); flex-wrap: wrap; margin-bottom: 8px; }
+.diary-notes { font-size: 13px; color: var(--muted2); line-height: 1.6; }
+.diary-photos { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+
+.photo-chip {
+  background: var(--card2);
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--muted2);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.photo-chip:hover { border-color: var(--blue); color: var(--blue); }
+
+/* ── DOCS ── */
+.doc-folder { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; }
+.folder-header { padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: background 0.15s; }
+.folder-header:hover { background: rgba(255,255,255,0.02); }
+.folder-left { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+.folder-count { font-size: 10px; background: var(--border2); padding: 2px 8px; border-radius: 99px; color: var(--muted2); font-weight: 600; }
+.folder-body { border-top: 1px solid var(--border); display: none; }
+.folder-body.open { display: block; }
+
+.doc-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid rgba(37,42,56,0.5); transition: background 0.15s; }
+.doc-row:last-child { border-bottom: none; }
+.doc-row:hover { background: rgba(255,255,255,0.02); }
+
+.doc-badge { width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; font-family: var(--font-m); flex-shrink: 0; }
+.doc-pdf { background: var(--red-dim); color: var(--red); }
+.doc-dwg { background: var(--blue-dim); color: var(--blue); }
+.doc-img { background: var(--green-dim); color: var(--green); }
+.doc-doc { background: var(--accent-dim); color: var(--accent); }
+
+.doc-info { flex: 1; min-width: 0; }
+.doc-name { font-size: 13px; font-weight: 500; }
+.doc-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.doc-drive-link { color: var(--blue); font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: none; display: flex; align-items: center; gap: 4px; }
+.doc-drive-link:hover { color: var(--accent); }
+
+/* ── INVOICES ── */
+.inv-table { width: 100%; border-collapse: collapse; }
+.inv-table th { text-align: left; padding: 10px 14px; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+.inv-table td { padding: 13px 14px; border-bottom: 1px solid rgba(37,42,56,0.4); font-size: 13px; vertical-align: middle; }
+.inv-table tr:last-child td { border-bottom: none; }
+.inv-table tr:hover td { background: rgba(255,255,255,0.015); }
+
+.inv-badge { font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.5px; }
+.inv-paid { background: var(--green-dim); color: var(--green); }
+.inv-due { background: var(--accent-dim); color: var(--accent); }
+.inv-overdue { background: var(--red-dim); color: var(--red); }
+
+.mono { font-family: var(--font-m); font-size: 12px; }
+.amount-cell { font-family: var(--font-m); font-weight: 600; font-size: 14px; }
+
+/* ── CONSULTANTS ── */
+.consult-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+.consult-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  transition: all 0.2s;
+}
+
+.consult-card:hover { border-color: var(--border2); }
+
+.consult-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--card2); display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 12px; }
+.consult-name { font-weight: 700; font-size: 14px; }
+.consult-role { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: 0.5px; margin-top: 2px; }
+.consult-company { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.consult-contacts { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted2); }
+.consult-contacts a { color: var(--blue); text-decoration: none; }
+.consult-contacts a:hover { color: var(--accent); }
+
+/* ── DRIVE PANEL ── */
+.drive-info-box {
+  background: var(--blue-dim);
+  border: 1px solid rgba(91,142,240,0.25);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--muted2);
+  line-height: 1.7;
+}
+
+.drive-icon { font-size: 24px; flex-shrink: 0; margin-top: 2px; }
+
+/* ── MODAL ── */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.overlay.open { opacity: 1; pointer-events: all; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  padding: 28px;
+  width: 540px;
+  max-width: 95vw;
+  max-height: 88vh;
+  overflow-y: auto;
+  transform: translateY(16px);
+  transition: transform 0.2s;
+}
+
+.overlay.open .modal { transform: translateY(0); }
+
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+.modal-title { font-family: var(--font-h); font-size: 20px; letter-spacing: 1px; }
+.modal-close { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+.modal-close:hover { color: var(--text); background: var(--card); }
+
+.form-group { margin-bottom: 15px; }
+.form-label { display: block; font-size: 11px; color: var(--muted2); letter-spacing: 0.5px; text-transform: uppercase; font-weight: 600; margin-bottom: 6px; }
+
+.form-input, .form-select, .form-textarea {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 9px;
+  padding: 10px 13px;
+  color: var(--text);
+  font-family: var(--font-b);
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--accent); }
+.form-select option { background: var(--card); }
+.form-textarea { resize: vertical; min-height: 80px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.upload-zone {
+  border: 2px dashed var(--border2);
+  border-radius: 10px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.upload-zone:hover { border-color: var(--accent); color: var(--accent); }
+.upload-zone input { display: none; }
+
+.modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* ── TIMELINE ── */
+.timeline { position: relative; padding-left: 20px; }
+.timeline::before { content: ''; position: absolute; left: 5px; top: 4px; bottom: 4px; width: 2px; background: var(--border); }
+
+.tl-item { position: relative; margin-bottom: 18px; }
+.tl-item::before { content: ''; position: absolute; left: -17px; top: 5px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--bg); }
+.tl-item.done::before { background: var(--green); }
+.tl-item.active::before { background: var(--accent); }
+.tl-item.pending::before { background: var(--border2); }
+
+.tl-date { font-size: 10px; color: var(--muted); font-family: var(--font-m); }
+.tl-text { font-size: 13px; margin-top: 2px; }
+
+/* ── EMPTY STATE ── */
+.empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+.empty-icon { font-size: 40px; margin-bottom: 12px; }
+.empty-title { font-size: 16px; font-weight: 600; color: var(--muted2); margin-bottom: 6px; }
+.empty-desc { font-size: 13px; line-height: 1.6; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--card2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.3s;
+  max-width: 320px;
+}
+
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-color: var(--green); }
+.toast.error { border-color: var(--red); }
+.toast.info { border-color: var(--blue); }
+
+/* ── GRID HELPERS ── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.mb-16 { margin-bottom: 16px; }
+.mb-24 { margin-bottom: 24px; }
+
+/* ── COLOR PICKER ── */
+.color-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.color-dot {
+  width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent; transition: all 0.15s;
+}
+.color-dot.selected, .color-dot:hover { border-color: white; transform: scale(1.15); }
+
+/* ── NO PROJECT ── */
+#no-project-state { display: flex; align-items: center; justify-content: center; min-height: 60vh; }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════ AUTH SCREEN ══════════════════ -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">SITETRACK</div>
+    <div class="auth-tagline">Multi-Project Construction Portal</div>
+
+    <div class="auth-divider"></div>
+
+    <!-- ⚠️ SHOW THIS UNTIL YOU ADD YOUR CREDENTIALS -->
+    <div class="auth-setup-banner" id="setup-banner">
+      <strong>⚙️ Setup Required</strong><br>
+      Open this file in a text editor and replace <strong>YOUR_CLIENT_ID</strong> and <strong>YOUR_API_KEY</strong>
+      with your Google Cloud credentials.<br>
+      <a href="https://console.cloud.google.com/" target="_blank">→ Go to Google Cloud Console</a>
+    </div>
+
+    <div class="auth-desc">
+      All your project data — diary entries, stages, invoices, documents and photos — is stored securely in your own Google Drive. Sign in to get started.
+    </div>
+
+    <button class="btn-google" onclick="handleSignIn()">
+      <svg class="google-icon" viewBox="0 0 24 24">
+        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+      </svg>
+      Sign in with Google
+    </button>
+
+    <div class="auth-note">
+      Your data lives in your Google Drive — not on any third-party server.<br>
+      Share project folders with your team directly from Drive.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ APP ══════════════════ -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="sidebar-logo">SITETRACK</div>
+      <div class="sidebar-sub">Construction Portal</div>
+    </div>
+
+    <div class="project-switcher">
+      <div class="project-switcher-label">Projects</div>
+      <div class="project-list" id="project-list"></div>
+      <button class="btn-new-project" onclick="openModal('newProjectModal')">+ New Project</button>
+    </div>
+
+    <nav>
+      <div class="nav-section">Current Project</div>
+      <div class="nav-item active" onclick="switchTab('dashboard', this)"><span class="nav-icon">📊</span> Dashboard</div>
+      <div class="nav-item" onclick="switchTab('diary', this)"><span class="nav-icon">📅</span> Daily Diary</div>
+      <div class="nav-item" onclick="switchTab('stages', this)"><span class="nav-icon">🏗️</span> Build Stages</div>
+      <div class="nav-item" onclick="switchTab('docs', this)"><span class="nav-icon">📁</span> Plans & Docs</div>
+      <div class="nav-item" onclick="switchTab('invoices', this)"><span class="nav-icon">🧾</span> Invoices</div>
+      <div class="nav-item" onclick="switchTab('consultants', this)"><span class="nav-icon">👥</span> Consultants</div>
+      <div class="nav-section">Storage</div>
+      <div class="nav-item" onclick="openInDrive()"><span class="nav-icon">☁️</span> Open in Drive</div>
+      <div class="nav-item" onclick="syncNow()"><span class="nav-icon">🔄</span> Sync Now</div>
+    </nav>
+
+    <div class="sidebar-user">
+      <div class="user-avatar" id="user-avatar-el">?</div>
+      <div class="user-info">
+        <div class="user-name" id="user-name-el">—</div>
+        <div class="user-email" id="user-email-el">—</div>
+      </div>
+      <button class="btn-signout" onclick="handleSignOut()" title="Sign out">⏻</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-title" id="tab-title">DASHBOARD</div>
+        <div class="topbar-project" id="active-proj-label">No project selected</div>
+      </div>
+      <div class="topbar-right">
+        <div class="sync-status">
+          <div class="sync-dot" id="sync-dot"></div>
+          <span id="sync-label">Synced</span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="topbar-action-btn" onclick="topbarAction()">+ Add Entry</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- NO PROJECT PLACEHOLDER -->
+      <div id="no-project-state" style="display:none;">
+        <div class="empty-state">
+          <div class="empty-icon">🏗️</div>
+          <div class="empty-title">No project selected</div>
+          <div class="empty-desc">Create a new project or select one from the sidebar to get started.</div>
+          <br>
+          <button class="btn btn-primary" onclick="openModal('newProjectModal')">+ Create First Project</button>
+        </div>
+      </div>
+
+      <!-- DASHBOARD -->
+      <div class="panel active" id="panel-dashboard">
+        <div class="stats-grid mb-24">
+          <div class="stat-card amber">
+            <div class="stat-label">Overall Progress</div>
+            <div class="stat-value" id="d-progress-val">—</div>
+            <div class="progress-bar"><div class="progress-fill" id="d-progress-bar" style="width:0%"></div></div>
+            <div class="stat-sub" id="d-stage-info">Select a project</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-label">Stages Complete</div>
+            <div class="stat-value" id="d-stages-done">—</div>
+            <div class="stat-sub" id="d-stages-sub">—</div>
+          </div>
+          <div class="stat-card blue">
+            <div class="stat-label">Total Budget</div>
+            <div class="stat-value" id="d-budget" style="font-size:24px;">—</div>
+            <div class="stat-sub" id="d-budget-sub">—</div>
+          </div>
+          <div class="stat-card red">
+            <div class="stat-label">Invoices Due</div>
+            <div class="stat-value" id="d-inv-due">—</div>
+            <div class="stat-sub" id="d-inv-sub">—</div>
+          </div>
+        </div>
+
+        <div class="grid-2 mb-16">
+          <div class="card">
+            <div class="card-title" style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:16px;font-weight:600;">Recent Activity</div>
+            <div class="timeline" id="d-timeline">
+              <div class="empty-state" style="padding:20px 0;"><div class="empty-desc">No entries yet</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title" style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:16px;font-weight:600;">Stage Overview</div>
+            <div id="d-stage-overview" style="display:flex;flex-direction:column;gap:9px;">
+              <div class="empty-state" style="padding:20px 0;"><div class="empty-desc">No stages yet</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="d-drive-link-card" style="display:none;">
+          <div class="drive-info-box" style="margin:0;">
+            <div class="drive-icon">☁️</div>
+            <div>
+              <strong style="color:var(--text);">Data stored in Google Drive</strong><br>
+              All project data auto-saves to your Google Drive. Photos and documents upload directly to the project folder.
+              <a href="#" id="d-drive-folder-link" target="_blank" style="color:var(--blue);font-weight:600;margin-left:8px;">Open Project Folder →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIARY -->
+      <div class="panel" id="panel-diary">
+        <div class="section-header mb-16">
+          <div class="section-title">DAILY SITE DIARY</div>
+        </div>
+        <div class="diary-list" id="diary-list">
+          <div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">No diary entries yet</div><div class="empty-desc">Log daily site activity, weather, workers and photos.</div></div>
+        </div>
+      </div>
+
+      <!-- STAGES -->
+      <div class="panel" id="panel-stages">
+        <div class="section-header mb-16">
+          <div class="section-title">BUILD STAGES</div>
+        </div>
+        <div class="stages-grid" id="stages-grid">
+          <div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">🏗️</div><div class="empty-title">No stages yet</div><div class="empty-desc">Add each construction stage to track progress.</div></div>
+        </div>
+      </div>
+
+      <!-- DOCS -->
+      <div class="panel" id="panel-docs">
+        <div class="section-header mb-16">
+          <div class="section-title">PLANS & DOCUMENTS</div>
+        </div>
+        <div class="drive-info-box mb-16">
+          <div class="drive-icon">☁️</div>
+          <div style="font-size:13px;color:var(--muted2);line-height:1.7;">
+            Documents are stored in your <strong style="color:var(--text);">Google Drive project folder</strong>.
+            Uploading here saves the file to Drive and logs it here. Click any document name to open it directly in Drive.
+          </div>
+        </div>
+        <div id="doc-folders-container"></div>
+      </div>
+
+      <!-- INVOICES -->
+      <div class="panel" id="panel-invoices">
+        <div class="section-header mb-16">
+          <div class="section-title">INVOICES & PAYMENTS</div>
+        </div>
+        <div class="card mb-16" style="padding:12px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span style="font-size:11px;color:var(--muted);margin-right:4px;">Filter:</span>
+          <button class="btn btn-outline btn-sm" style="color:var(--accent);border-color:var(--accent);" onclick="filterInv('all',this)">All</button>
+          <button class="btn btn-outline btn-sm" onclick="filterInv('paid',this)">✅ Paid</button>
+          <button class="btn btn-outline btn-sm" onclick="filterInv('due',this)">🕐 Due</button>
+          <button class="btn btn-outline btn-sm" onclick="filterInv('overdue',this)">🔴 Overdue</button>
+          <div style="margin-left:auto;font-size:12px;color:var(--muted);" id="inv-total-label"></div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th>Invoice #</th>
+                <th>Contractor</th>
+                <th>Stage</th>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="inv-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CONSULTANTS -->
+      <div class="panel" id="panel-consultants">
+        <div class="section-header mb-16">
+          <div class="section-title">CONSULTANTS & CONTRACTORS</div>
+        </div>
+        <div class="consult-grid" id="consult-grid">
+          <div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">👥</div><div class="empty-title">No contacts yet</div><div class="empty-desc">Add consultants, contractors and trades.</div></div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ═══════════════════ MODALS ═══════════════════ -->
+
+<!-- New Project Modal -->
+<div class="overlay" id="newProjectModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">NEW PROJECT</div>
+      <button class="modal-close" onclick="closeModal('newProjectModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Project Name *</label>
+      <input class="form-input" id="np-name" placeholder="e.g. Smith Family Home Build">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Site Address *</label>
+      <input class="form-input" id="np-addr" placeholder="e.g. 12 Example Street, Quakers Hill NSW 2763">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">DA / CC Number</label>
+        <input class="form-input" id="np-da" placeholder="DA/2024/12345">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Builder</label>
+        <input class="form-input" id="np-builder" placeholder="Builder name or TBD">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Start Date</label>
+        <input class="form-input" type="date" id="np-start">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Target Completion</label>
+        <input class="form-input" type="date" id="np-end">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Total Budget ($)</label>
+      <input class="form-input" type="number" id="np-budget" placeholder="850000">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Project Colour</label>
+      <div class="color-row" id="color-picker">
+        <div class="color-dot selected" style="background:#f5a623;" data-color="#f5a623" onclick="selectColor(this)"></div>
+        <div class="color-dot" style="background:#3dd68c;" data-color="#3dd68c" onclick="selectColor(this)"></div>
+        <div class="color-dot" style="background:#5b8ef0;" data-color="#5b8ef0" onclick="selectColor(this)"></div>
+        <div class="color-dot" style="background:#e05c5c;" data-color="#e05c5c" onclick="selectColor(this)"></div>
+        <div class="color-dot" style="background:#a78bfa;" data-color="#a78bfa" onclick="selectColor(this)"></div>
+        <div class="color-dot" style="background:#fb923c;" data-color="#fb923c" onclick="selectColor(this)"></div>
+        <div class="color-dot" style="background:#22d3ee;" data-color="#22d3ee" onclick="selectColor(this)"></div>
+        <div class="color-dot" style="background:#f472b6;" data-color="#f472b6" onclick="selectColor(this)"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('newProjectModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="createProject()">Create & Save to Drive</button>
+    </div>
+  </div>
+</div>
+
+<!-- Diary Modal -->
+<div class="overlay" id="diaryModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">ADD DIARY ENTRY</div>
+      <button class="modal-close" onclick="closeModal('diaryModal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date *</label>
+        <input class="form-input" type="date" id="de-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Weather</label>
+        <select class="form-select" id="de-weather">
+          <option>☀️ Fine</option>
+          <option>🌤️ Partly cloudy</option>
+          <option>🌧️ Rain</option>
+          <option>⛈️ Storm</option>
+          <option>💨 Windy</option>
+          <option>❄️ Cold</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Workers on Site</label>
+        <input class="form-input" type="number" id="de-workers" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Work Hours</label>
+        <input class="form-input" id="de-hours" placeholder="7:00am – 4:30pm">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Entry Title / Summary *</label>
+      <input class="form-input" id="de-title" placeholder="e.g. Concrete pour — ground floor slab">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Site Notes</label>
+      <textarea class="form-textarea" id="de-notes" placeholder="Works completed, issues encountered, inspections, deliveries, instructions given..."></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Photos (uploads to Drive)</label>
+      <div class="upload-zone" onclick="document.getElementById('de-photos').click()">
+        📷 Click to select photos<br>
+        <span style="font-size:11px;">JPG, PNG — saved to project's Photos folder in Drive</span>
+        <input type="file" id="de-photos" multiple accept="image/*" onchange="handlePhotoSelect(this)">
+      </div>
+      <div id="de-photo-preview" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('diaryModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveDiaryEntry()">Save to Drive</button>
+    </div>
+  </div>
+</div>
+
+<!-- Stage Modal -->
+<div class="overlay" id="stageModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">ADD BUILD STAGE</div>
+      <button class="modal-close" onclick="closeModal('stageModal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Stage Name *</label>
+        <input class="form-input" id="st-name" placeholder="e.g. Electrical Rough-in">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Icon (emoji)</label>
+        <input class="form-input" id="st-icon" placeholder="⚡" maxlength="4">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="st-status">
+          <option value="pending">Pending</option>
+          <option value="active">In Progress</option>
+          <option value="done">Complete</option>
+          <option value="issue">Issue</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Contractor</label>
+        <input class="form-input" id="st-contractor" placeholder="Contractor name or TBD">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Start Date</label>
+        <input class="form-input" type="date" id="st-start">
+      </div>
+      <div class="form-group">
+        <label class="form-label">End Date</label>
+        <input class="form-input" type="date" id="st-end">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <textarea class="form-textarea" id="st-notes" placeholder="Scope of work, inspection requirements, issues..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('stageModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStage()">Save Stage</button>
+    </div>
+  </div>
+</div>
+
+<!-- Document Modal -->
+<div class="overlay" id="docModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">UPLOAD DOCUMENT</div>
+      <button class="modal-close" onclick="closeModal('docModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Document Name *</label>
+      <input class="form-input" id="doc-name" placeholder="e.g. Hydraulic Plan Rev C">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Category / Folder</label>
+        <select class="form-select" id="doc-folder">
+          <option>Architectural Plans</option>
+          <option>Structural Plans</option>
+          <option>Hydraulic Plans</option>
+          <option>BASIX Certificate</option>
+          <option>DA / CC Documents</option>
+          <option>Certifications</option>
+          <option>Contracts</option>
+          <option>Geotechnical</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Revision</label>
+        <input class="form-input" id="doc-rev" placeholder="e.g. Rev C, Final, Issue D">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">File (uploads to Drive)</label>
+      <div class="upload-zone" onclick="document.getElementById('doc-file').click()">
+        📎 Click to select file<br>
+        <span style="font-size:11px;">PDF, DWG, PNG, JPG, DOCX — saved to Documents folder in Drive</span>
+        <input type="file" id="doc-file" onchange="handleDocSelect(this)">
+      </div>
+      <div id="doc-file-preview" style="font-size:12px;color:var(--green);margin-top:6px;"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <input class="form-input" id="doc-notes" placeholder="Optional notes about this document">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('docModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveDoc()">Upload to Drive</button>
+    </div>
+  </div>
+</div>
+
+<!-- Invoice Modal -->
+<div class="overlay" id="invoiceModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">ADD INVOICE</div>
+      <button class="modal-close" onclick="closeModal('invoiceModal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Invoice # *</label>
+        <input class="form-input" id="inv-num" placeholder="INV-2026-001">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input class="form-input" type="date" id="inv-date">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Contractor / Trade *</label>
+        <input class="form-input" id="inv-contractor" placeholder="Company or person">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stage</label>
+        <input class="form-input" id="inv-stage" placeholder="e.g. Plumbing">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Amount ($ incl. GST)</label>
+        <input class="form-input" type="number" id="inv-amount" placeholder="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="inv-status">
+          <option value="due">Due</option>
+          <option value="paid">Paid</option>
+          <option value="overdue">Overdue</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Due Date</label>
+      <input class="form-input" type="date" id="inv-due-date">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <textarea class="form-textarea" id="inv-notes" placeholder="Scope, payment terms, progress claim number..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('invoiceModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveInvoice()">Save Invoice</button>
+    </div>
+  </div>
+</div>
+
+<!-- Consultant Modal -->
+<div class="overlay" id="consultantModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">ADD CONTACT</div>
+      <button class="modal-close" onclick="closeModal('consultantModal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input class="form-input" id="con-name" placeholder="Full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Role / Discipline *</label>
+        <select class="form-select" id="con-role">
+          <option>Architect</option>
+          <option>Structural Engineer</option>
+          <option>Hydraulic Engineer</option>
+          <option>Geotechnical Engineer</option>
+          <option>Building Certifier</option>
+          <option>Town Planner</option>
+          <option>Builder / GC</option>
+          <option>Electrician</option>
+          <option>Plumber</option>
+          <option>Concreter</option>
+          <option>Framer / Carpenter</option>
+          <option>Roofer</option>
+          <option>Plasterer</option>
+          <option>Tiler</option>
+          <option>Painter</option>
+          <option>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Company</label>
+        <input class="form-input" id="con-company" placeholder="Company name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone</label>
+        <input class="form-input" id="con-phone" placeholder="04XX XXX XXX">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="form-input" id="con-email" placeholder="email@example.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Licence / Rego #</label>
+        <input class="form-input" id="con-lic" placeholder="Licence number">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('consultantModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveConsultant()">Save Contact</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════ GOOGLE APIs ═══════════════════ -->
+
+<!--
+  ╔══════════════════════════════════════════════════════════════╗
+  ║  PASTE YOUR CREDENTIALS BELOW                                ║
+  ║  Get them from: https://console.cloud.google.com/            ║
+  ╚══════════════════════════════════════════════════════════════╝
+-->
+<script>
+  // ▼▼▼ REPLACE THESE TWO VALUES ▼▼▼
+  const GOOGLE_CLIENT_ID = '479651022537-8cg1em8uq9476c7emn3juf0atbnk798s.apps.googleusercontent.com';
+  const GOOGLE_API_KEY   = 'AIzaSyD-ZoWocRP8qfwyjwETg_taZhZCCmFcjqw';
+  // ▲▲▲ REPLACE THESE TWO VALUES ▲▲▲
+
+  const SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets';
+  const DISCOVERY_DOCS = [
+    'https://www.googleapis.com/discovery/v1/apis/drive/v3/rest',
+    'https://www.googleapis.com/discovery/v1/apis/sheets/v4/rest'
+  ];
+
+  const ROOT_FOLDER_NAME = 'SiteTrack Projects';
+</script>
+
+<script src="https://apis.google.com/js/api.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+
+<script>
+// ══════════════════════════════════════════════════
+//  CREDENTIAL CHECK
+// ══════════════════════════════════════════════════
+const credsConfigured = GOOGLE_CLIENT_ID !== 'YOUR_CLIENT_ID.apps.googleusercontent.com'
+  && !GOOGLE_CLIENT_ID.startsWith('YOUR_')
+  && GOOGLE_API_KEY !== 'YOUR_API_KEY'
+  && !GOOGLE_API_KEY.startsWith('YOUR_');
+
+if (!credsConfigured) {
+  document.getElementById('setup-banner').style.display = 'block';
+} else {
+  document.getElementById('setup-banner').style.display = 'none';
+}
+
+// ══════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════
+let tokenClient, gapiInited = false, gisInited = false;
+let currentUser = null;
+let rootFolderId = null;
+let selectedColor = '#f5a623';
+let currentProjectId = null;
+let invFilter = 'all';
+
+// Projects list: [{id, name, addr, color, folderId, sheetId, ...}]
+let projects = JSON.parse(localStorage.getItem('sitetrack_projects') || '[]');
+// Per-project data cache: { [projectId]: { stages, diary, invoices, consultants, docs } }
+let dataCache = {};
+// Selected photos for diary entry
+let selectedPhotos = [];
+let selectedDocFile = null;
+
+// ══════════════════════════════════════════════════
+//  GOOGLE AUTH
+// ══════════════════════════════════════════════════
+function gapiLoaded() {
+  gapi.load('client', async () => {
+    await gapi.client.init({ apiKey: GOOGLE_API_KEY, discoveryDocs: DISCOVERY_DOCS });
+    gapiInited = true;
+    maybeEnableSignIn();
+  });
+}
+
+window.addEventListener('load', () => {
+  if (!credsConfigured) return;
+  gapiLoaded();
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: SCOPES,
+    callback: onTokenResponse
+  });
+  gisInited = true;
+  maybeEnableSignIn();
+});
+
+function maybeEnableSignIn() {
+  // Auto sign in if token stored
+  const stored = localStorage.getItem('sitetrack_token');
+  if (stored && gapiInited) {
+    const token = JSON.parse(stored);
+    if (token.expires_at > Date.now()) {
+      gapi.client.setToken(token);
+      fetchUserInfo(token.access_token);
+      return;
+    }
+  }
+}
+
+function handleSignIn() {
+  if (!credsConfigured) {
+    showToast('⚠️ Add your Google credentials first — see the comment in the code', 'error');
+    return;
+  }
+  if (!gapiInited || !gisInited) {
+    showToast('Google APIs loading, please wait...', 'info');
+    return;
+  }
+  tokenClient.requestAccessToken({ prompt: 'consent' });
+}
+
+function onTokenResponse(resp) {
+  if (resp.error) { showToast('Sign-in failed: ' + resp.error, 'error'); return; }
+  const token = { ...gapi.client.getToken(), expires_at: Date.now() + (resp.expires_in * 1000) };
+  localStorage.setItem('sitetrack_token', JSON.stringify(token));
+  fetchUserInfo(token.access_token);
+}
+
+async function fetchUserInfo(accessToken) {
+  try {
+    const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: 'Bearer ' + accessToken }
+    });
+    const user = await r.json();
+    currentUser = user;
+    showApp();
+  } catch (e) {
+    showToast('Could not fetch user info', 'error');
+  }
+}
+
+function handleSignOut() {
+  google.accounts.oauth2.revoke(gapi.client.getToken().access_token, () => {});
+  gapi.client.setToken('');
+  localStorage.removeItem('sitetrack_token');
+  currentUser = null;
+  currentProjectId = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+}
+
+// ══════════════════════════════════════════════════
+//  SHOW APP
+// ══════════════════════════════════════════════════
+async function showApp() {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+
+  // User info
+  const ua = document.getElementById('user-avatar-el');
+  if (currentUser.picture) {
+    ua.innerHTML = `<img src="${currentUser.picture}" referrerpolicy="no-referrer">`;
+  } else {
+    ua.textContent = (currentUser.name || '?')[0].toUpperCase();
+  }
+  document.getElementById('user-name-el').textContent = currentUser.name || '';
+  document.getElementById('user-email-el').textContent = currentUser.email || '';
+
+  // Ensure root Drive folder exists
+  rootFolderId = await ensureDriveFolder(ROOT_FOLDER_NAME, null);
+
+  // Load projects from Drive
+  await loadProjectsFromDrive();
+
+  renderProjectList();
+
+  if (projects.length > 0) {
+    selectProject(projects[0].id);
+  } else {
+    showNoProject();
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  DRIVE HELPERS
+// ══════════════════════════════════════════════════
+async function ensureDriveFolder(name, parentId) {
+  // Check if folder exists
+  let q = `name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+  if (parentId) q += ` and '${parentId}' in parents`;
+  const res = await gapi.client.drive.files.list({ q, fields: 'files(id,name)', spaces: 'drive' });
+  if (res.result.files.length > 0) return res.result.files[0].id;
+
+  // Create it
+  const meta = { name, mimeType: 'application/vnd.google-apps.folder' };
+  if (parentId) meta.parents = [parentId];
+  const created = await gapi.client.drive.files.create({ resource: meta, fields: 'id' });
+  return created.result.id;
+}
+
+async function saveJsonToDrive(fileName, data, parentId, existingFileId = null) {
+  const content = JSON.stringify(data, null, 2);
+  const blob = new Blob([content], { type: 'application/json' });
+
+  if (existingFileId) {
+    // Update existing file
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify({ name: fileName })], { type: 'application/json' }));
+    form.append('file', blob);
+    await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + gapi.client.getToken().access_token },
+      body: form
+    });
+    return existingFileId;
+  } else {
+    const meta = { name: fileName, parents: [parentId] };
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+    form.append('file', blob);
+    const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + gapi.client.getToken().access_token },
+      body: form
+    });
+    const r = await res.json();
+    return r.id;
+  }
+}
+
+async function readJsonFromDrive(fileId) {
+  const res = await gapi.client.drive.files.get({ fileId, alt: 'media' });
+  return typeof res.result === 'string' ? JSON.parse(res.result) : res.result;
+}
+
+async function uploadFileToDrive(file, parentId) {
+  const meta = { name: file.name, parents: [parentId] };
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+  form.append('file', file);
+  const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink,name', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + gapi.client.getToken().access_token },
+    body: form
+  });
+  return await res.json();
+}
+
+// ══════════════════════════════════════════════════
+//  PROJECT MANAGEMENT
+// ══════════════════════════════════════════════════
+async function loadProjectsFromDrive() {
+  // Projects list is stored as projects_index.json in root folder
+  const q = `name='projects_index.json' and '${rootFolderId}' in parents and trashed=false`;
+  const res = await gapi.client.drive.files.list({ q, fields: 'files(id)', spaces: 'drive' });
+  if (res.result.files.length > 0) {
+    const fileId = res.result.files[0].id;
+    try {
+      const data = await readJsonFromDrive(fileId);
+      projects = data.projects || [];
+      localStorage.setItem('sitetrack_projects', JSON.stringify(projects));
+      localStorage.setItem('sitetrack_index_file_id', fileId);
+    } catch (e) { /* use local */ }
+  }
+}
+
+async function saveProjectsIndex() {
+  setSyncing(true);
+  const fileId = localStorage.getItem('sitetrack_index_file_id');
+  const newId = await saveJsonToDrive('projects_index.json', { projects }, rootFolderId, fileId || null);
+  if (!fileId) localStorage.setItem('sitetrack_index_file_id', newId);
+  localStorage.setItem('sitetrack_projects', JSON.stringify(projects));
+  setSyncing(false);
+}
+
+async function createProject() {
+  const name = document.getElementById('np-name').value.trim();
+  const addr = document.getElementById('np-addr').value.trim();
+  if (!name || !addr) { showToast('Project name and address are required', 'error'); return; }
+
+  showToast('Creating project folder in Drive...', 'info');
+  setSyncing(true);
+
+  // Create folder in Drive
+  const safeName = name.replace(/[^a-zA-Z0-9 _-]/g, '').substring(0, 50);
+  const folderId = await ensureDriveFolder(safeName, rootFolderId);
+  await ensureDriveFolder('Photos', folderId);
+  await ensureDriveFolder('Documents', folderId);
+
+  const project = {
+    id: 'proj_' + Date.now(),
+    name,
+    addr,
+    da: document.getElementById('np-da').value,
+    builder: document.getElementById('np-builder').value,
+    start: document.getElementById('np-start').value,
+    end: document.getElementById('np-end').value,
+    budget: parseFloat(document.getElementById('np-budget').value) || 0,
+    color: selectedColor,
+    folderId,
+    dataFileId: null,
+    progress: 0,
+    createdAt: new Date().toISOString()
+  };
+
+  const emptyData = { stages: [], diary: [], invoices: [], consultants: [], docs: {} };
+  project.dataFileId = await saveJsonToDrive('project_data.json', emptyData, folderId);
+
+  projects.push(project);
+  dataCache[project.id] = emptyData;
+  await saveProjectsIndex();
+
+  renderProjectList();
+  selectProject(project.id);
+  closeModal('newProjectModal');
+  showToast('✅ Project created and saved to Drive', 'success');
+
+  // Reset form
+  ['np-name','np-addr','np-da','np-builder','np-budget'].forEach(id => document.getElementById(id).value = '');
+}
+
+function renderProjectList() {
+  const el = document.getElementById('project-list');
+  if (projects.length === 0) { el.innerHTML = ''; return; }
+  el.innerHTML = projects.map(p => `
+    <div class="project-item ${p.id === currentProjectId ? 'active' : ''}" onclick="selectProject('${p.id}')">
+      <div class="project-dot" style="background:${p.color}"></div>
+      <div>
+        <div class="project-item-name" style="${p.id === currentProjectId ? 'color:'+p.color : ''}">${p.name}</div>
+        <div class="project-item-addr">${p.addr.substring(0,30)}${p.addr.length>30?'...':''}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function selectProject(id) {
+  currentProjectId = id;
+  renderProjectList();
+
+  const proj = projects.find(p => p.id === id);
+  if (!proj) { showNoProject(); return; }
+
+  document.getElementById('no-project-state').style.display = 'none';
+  document.getElementById('active-proj-label').textContent = proj.name;
+
+  // Load data from Drive if not cached
+  if (!dataCache[id]) {
+    setSyncing(true);
+    try {
+      dataCache[id] = await readJsonFromDrive(proj.dataFileId);
+    } catch (e) {
+      dataCache[id] = { stages: [], diary: [], invoices: [], consultants: [], docs: {} };
+    }
+    setSyncing(false);
+  }
+
+  renderCurrentTab();
+  renderDashboard();
+}
+
+function showNoProject() {
+  document.getElementById('no-project-state').style.display = 'flex';
+  document.getElementById('active-proj-label').textContent = 'No project selected';
+}
+
+// ══════════════════════════════════════════════════
+//  DATA SAVE
+// ══════════════════════════════════════════════════
+async function saveProjectData() {
+  if (!currentProjectId) return;
+  const proj = projects.find(p => p.id === currentProjectId);
+  if (!proj || !proj.dataFileId) return;
+  setSyncing(true);
+  await saveJsonToDrive('project_data.json', dataCache[currentProjectId], proj.folderId, proj.dataFileId);
+  setSyncing(false);
+}
+
+function getData() { return dataCache[currentProjectId] || { stages:[], diary:[], invoices:[], consultants:[], docs:{} }; }
+
+// ══════════════════════════════════════════════════
+//  SYNC STATUS
+// ══════════════════════════════════════════════════
+function setSyncing(on) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  if (on) { dot.className = 'sync-dot syncing'; lbl.textContent = 'Saving...'; }
+  else { dot.className = 'sync-dot'; lbl.textContent = 'Synced'; }
+}
+
+async function syncNow() {
+  if (!currentProjectId) return;
+  showToast('🔄 Syncing with Drive...', 'info');
+  const proj = projects.find(p => p.id === currentProjectId);
+  setSyncing(true);
+  try {
+    dataCache[currentProjectId] = await readJsonFromDrive(proj.dataFileId);
+    renderCurrentTab();
+    renderDashboard();
+    showToast('✅ Synced with Drive', 'success');
+  } catch(e) { showToast('Sync failed — check connection', 'error'); }
+  setSyncing(false);
+}
+
+function openInDrive() {
+  const proj = projects.find(p => p.id === currentProjectId);
+  if (!proj) { showToast('Select a project first', 'info'); return; }
+  window.open(`https://drive.google.com/drive/folders/${proj.folderId}`, '_blank');
+}
+
+// ══════════════════════════════════════════════════
+//  TAB SWITCHING
+// ══════════════════════════════════════════════════
+const tabMeta = {
+  dashboard:   { title: 'DASHBOARD',         action: null },
+  diary:       { title: 'DAILY SITE DIARY',  action: () => openModal('diaryModal') },
+  stages:      { title: 'BUILD STAGES',      action: () => openModal('stageModal') },
+  docs:        { title: 'PLANS & DOCUMENTS', action: () => openModal('docModal') },
+  invoices:    { title: 'INVOICES',          action: () => openModal('invoiceModal') },
+  consultants: { title: 'CONSULTANTS',       action: () => openModal('consultantModal') }
+};
+
+let currentTab = 'dashboard';
+
+function switchTab(name, el) {
+  currentTab = name;
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  el.classList.add('active');
+  document.getElementById('tab-title').textContent = tabMeta[name].title;
+
+  const btn = document.getElementById('topbar-action-btn');
+  if (tabMeta[name].action) {
+    btn.style.display = '';
+    const labels = { diary:'+ Add Entry', stages:'+ Add Stage', docs:'+ Upload Doc', invoices:'+ Add Invoice', consultants:'+ Add Contact' };
+    btn.textContent = labels[name] || '+ Add';
+  } else { btn.style.display = 'none'; }
+
+  renderCurrentTab();
+}
+
+function renderCurrentTab() {
+  if (!currentProjectId) return;
+  if (currentTab === 'diary') renderDiary();
+  else if (currentTab === 'stages') renderStages();
+  else if (currentTab === 'docs') renderDocs();
+  else if (currentTab === 'invoices') renderInvoices();
+  else if (currentTab === 'consultants') renderConsultants();
+  else if (currentTab === 'dashboard') renderDashboard();
+}
+
+function topbarAction() {
+  if (!currentProjectId) { showToast('Select or create a project first', 'info'); return; }
+  if (tabMeta[currentTab].action) tabMeta[currentTab].action();
+}
+
+// ══════════════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════════════
+function renderDashboard() {
+  if (!currentProjectId) return;
+  const proj = projects.find(p => p.id === currentProjectId);
+  const d = getData();
+
+  // Progress
+  const doneCount = d.stages.filter(s => s.status === 'done').length;
+  const total = d.stages.length;
+  const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+  document.getElementById('d-progress-val').textContent = pct + '%';
+  document.getElementById('d-progress-bar').style.width = pct + '%';
+  document.getElementById('d-stage-info').textContent = total > 0 ? `${doneCount} of ${total} stages done` : 'No stages added yet';
+
+  document.getElementById('d-stages-done').textContent = doneCount + (total ? `<span style="font-size:18px;color:var(--muted)">/${total}</span>` : '');
+  document.getElementById('d-stages-sub').textContent = total > 0 ? 'Build stages complete' : 'Add stages to track';
+
+  // Budget
+  const paid = d.invoices.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount, 0);
+  const due = d.invoices.filter(i => i.status !== 'paid').reduce((s, i) => s + i.amount, 0);
+  const budgetStr = proj.budget > 0 ? '$' + fmtAmt(proj.budget) : '—';
+  document.getElementById('d-budget').textContent = budgetStr;
+  document.getElementById('d-budget-sub').textContent = proj.budget > 0
+    ? `Spent: $${fmtAmt(paid)} | Remaining: $${fmtAmt(proj.budget - paid)}`
+    : 'Set budget in project settings';
+
+  // Invoices due
+  const dueInvs = d.invoices.filter(i => i.status !== 'paid');
+  document.getElementById('d-inv-due').textContent = dueInvs.length;
+  document.getElementById('d-inv-sub').textContent = dueInvs.length > 0
+    ? `$${fmtAmt(due)} outstanding`
+    : 'All invoices paid';
+
+  // Timeline — last 5 diary entries
+  const tl = document.getElementById('d-timeline');
+  const sorted = [...d.diary].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
+  if (sorted.length === 0) {
+    tl.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:8px 0;">No diary entries yet</div>';
+  } else {
+    tl.innerHTML = sorted.map(e => `
+      <div class="tl-item done">
+        <div class="tl-date">${formatDate(e.date)}</div>
+        <div class="tl-text">${e.title}</div>
+      </div>
+    `).join('');
+  }
+
+  // Stage overview
+  const so = document.getElementById('d-stage-overview');
+  if (d.stages.length === 0) {
+    so.innerHTML = '<div style="font-size:13px;color:var(--muted);">No stages yet</div>';
+  } else {
+    so.innerHTML = d.stages.map(s => `
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;">
+        <span>${s.icon || '🔨'} ${s.name}</span>
+        <span class="badge badge-${s.status}">${s.status === 'active' ? 'Active' : s.status === 'done' ? 'Done' : s.status === 'issue' ? 'Issue' : 'Pending'}</span>
+      </div>
+    `).join('');
+  }
+
+  // Drive link
+  const card = document.getElementById('d-drive-link-card');
+  if (proj.folderId) {
+    card.style.display = 'block';
+    document.getElementById('d-drive-folder-link').href = `https://drive.google.com/drive/folders/${proj.folderId}`;
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  DIARY
+// ══════════════════════════════════════════════════
+function handlePhotoSelect(input) {
+  selectedPhotos = Array.from(input.files);
+  const preview = document.getElementById('de-photo-preview');
+  preview.innerHTML = selectedPhotos.map(f => `
+    <div class="photo-chip">📷 ${f.name.substring(0,20)}</div>
+  `).join('');
+}
+
+async function saveDiaryEntry() {
+  if (!currentProjectId) return;
+  const title = document.getElementById('de-title').value.trim();
+  const date = document.getElementById('de-date').value;
+  if (!title || !date) { showToast('Title and date are required', 'error'); return; }
+
+  const entry = {
+    id: 'de_' + Date.now(),
+    date,
+    title,
+    weather: document.getElementById('de-weather').value,
+    workers: document.getElementById('de-workers').value,
+    hours: document.getElementById('de-hours').value,
+    notes: document.getElementById('de-notes').value,
+    photos: []
+  };
+
+  // Upload photos to Drive
+  if (selectedPhotos.length > 0) {
+    showToast(`Uploading ${selectedPhotos.length} photo(s)...`, 'info');
+    const proj = projects.find(p => p.id === currentProjectId);
+    const photosFolder = await ensureDriveFolder('Photos', proj.folderId);
+    const dateFolderName = date.replace(/-/g, '');
+    const dayFolder = await ensureDriveFolder(dateFolderName, photosFolder);
+
+    for (const photo of selectedPhotos) {
+      const result = await uploadFileToDrive(photo, dayFolder);
+      entry.photos.push({ name: result.name, fileId: result.id, viewLink: result.webViewLink });
+    }
+  }
+
+  getData().diary.push(entry);
+  await saveProjectData();
+  renderDiary();
+  renderDashboard();
+  closeModal('diaryModal');
+  showToast('✅ Diary entry saved to Drive', 'success');
+
+  document.getElementById('de-title').value = '';
+  document.getElementById('de-date').value = '';
+  document.getElementById('de-notes').value = '';
+  document.getElementById('de-workers').value = '';
+  document.getElementById('de-hours').value = '';
+  document.getElementById('de-photo-preview').innerHTML = '';
+  selectedPhotos = [];
+}
+
+function renderDiary() {
+  const d = getData();
+  const container = document.getElementById('diary-list');
+  const sorted = [...d.diary].sort((a,b) => new Date(b.date) - new Date(a.date));
+
+  if (sorted.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">No diary entries yet</div><div class="empty-desc">Tap "+ Add Entry" to log today's site activity.</div></div>`;
+    return;
+  }
+
+  container.innerHTML = sorted.map(e => {
+    const dt = new Date(e.date + 'T12:00:00');
+    const day = dt.getDate();
+    const month = dt.toLocaleString('default', { month: 'short' }) + " '" + String(dt.getFullYear()).slice(-2);
+    const photos = e.photos && e.photos.length > 0
+      ? e.photos.map(p => `<a class="photo-chip" href="${p.viewLink}" target="_blank">🖼️ ${p.name.substring(0,16)}</a>`).join('')
+      : '';
+
+    return `
+      <div class="diary-card">
+        <div class="diary-date-col">
+          <div class="diary-day">${day}</div>
+          <div class="diary-month">${month}</div>
+        </div>
+        <div>
+          <div class="diary-title">${e.title}</div>
+          <div class="diary-meta">
+            ${e.weather ? `<span>${e.weather}</span>` : ''}
+            ${e.workers ? `<span>👷 ${e.workers} workers</span>` : ''}
+            ${e.hours ? `<span>⏱️ ${e.hours}</span>` : ''}
+          </div>
+          ${e.notes ? `<div class="diary-notes">${e.notes}</div>` : ''}
+          ${photos ? `<div class="diary-photos">${photos}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  STAGES
+// ══════════════════════════════════════════════════
+async function saveStage() {
+  if (!currentProjectId) return;
+  const name = document.getElementById('st-name').value.trim();
+  if (!name) { showToast('Stage name is required', 'error'); return; }
+
+  getData().stages.push({
+    id: 'st_' + Date.now(),
+    name,
+    icon: document.getElementById('st-icon').value || '🔨',
+    status: document.getElementById('st-status').value,
+    contractor: document.getElementById('st-contractor').value || 'TBD',
+    start: document.getElementById('st-start').value || '',
+    end: document.getElementById('st-end').value || '',
+    notes: document.getElementById('st-notes').value
+  });
+
+  await saveProjectData();
+  renderStages();
+  renderDashboard();
+  closeModal('stageModal');
+  showToast('✅ Stage saved', 'success');
+  ['st-name','st-icon','st-contractor','st-start','st-end','st-notes'].forEach(id => document.getElementById(id).value = '');
+}
+
+async function updateStageStatus(stageId, newStatus) {
+  const stage = getData().stages.find(s => s.id === stageId);
+  if (stage) { stage.status = newStatus; await saveProjectData(); renderStages(); renderDashboard(); }
+}
+
+async function deleteStage(stageId) {
+  if (!confirm('Delete this stage?')) return;
+  const d = getData();
+  d.stages = d.stages.filter(s => s.id !== stageId);
+  await saveProjectData();
+  renderStages();
+  renderDashboard();
+  showToast('Stage removed', 'info');
+}
+
+function renderStages() {
+  const d = getData();
+  const grid = document.getElementById('stages-grid');
+  if (d.stages.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">🏗️</div><div class="empty-title">No stages yet</div><div class="empty-desc">Add construction stages to track your build.</div></div>`;
+    return;
+  }
+  grid.innerHTML = d.stages.map(s => `
+    <div class="stage-card">
+      <div class="stage-head">
+        <div class="stage-emoji">${s.icon}</div>
+        <select class="form-select" style="width:auto;padding:3px 8px;font-size:11px;" onchange="updateStageStatus('${s.id}',this.value)">
+          <option value="pending" ${s.status==='pending'?'selected':''}>Pending</option>
+          <option value="active" ${s.status==='active'?'selected':''}>In Progress</option>
+          <option value="done" ${s.status==='done'?'selected':''}>Complete</option>
+          <option value="issue" ${s.status==='issue'?'selected':''}>Issue</option>
+        </select>
+      </div>
+      <div class="stage-name">${s.name}</div>
+      <div class="stage-contractor">👤 ${s.contractor}</div>
+      ${s.start || s.end ? `<div class="stage-dates">${s.start || '?'} → ${s.end || '?'}</div>` : ''}
+      ${s.notes ? `<div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;">${s.notes}</div>` : ''}
+      <div class="stage-actions">
+        <button class="btn btn-ghost btn-sm" onclick="deleteStage('${s.id}')">🗑 Remove</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  DOCUMENTS
+// ══════════════════════════════════════════════════
+function handleDocSelect(input) {
+  selectedDocFile = input.files[0];
+  document.getElementById('doc-file-preview').textContent = selectedDocFile ? '✅ ' + selectedDocFile.name : '';
+}
+
+async function saveDoc() {
+  if (!currentProjectId) return;
+  const name = document.getElementById('doc-name').value.trim();
+  const folder = document.getElementById('doc-folder').value;
+  if (!name) { showToast('Document name is required', 'error'); return; }
+
+  const d = getData();
+  if (!d.docs) d.docs = {};
+  if (!d.docs[folder]) d.docs[folder] = [];
+
+  let fileId = null, viewLink = null;
+
+  if (selectedDocFile) {
+    showToast('Uploading to Drive...', 'info');
+    const proj = projects.find(p => p.id === currentProjectId);
+    const docsFolder = await ensureDriveFolder('Documents', proj.folderId);
+    const catFolder = await ensureDriveFolder(folder, docsFolder);
+    const result = await uploadFileToDrive(selectedDocFile, catFolder);
+    fileId = result.id;
+    viewLink = result.webViewLink;
+  }
+
+  const ext = selectedDocFile ? selectedDocFile.name.split('.').pop().toUpperCase() : 'DOC';
+  d.docs[folder].push({
+    id: 'dc_' + Date.now(),
+    name,
+    type: ext,
+    rev: document.getElementById('doc-rev').value || 'Draft',
+    notes: document.getElementById('doc-notes').value,
+    date: new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }),
+    fileId, viewLink
+  });
+
+  await saveProjectData();
+  renderDocs();
+  closeModal('docModal');
+  showToast('✅ Document saved to Drive', 'success');
+  document.getElementById('doc-name').value = '';
+  document.getElementById('doc-rev').value = '';
+  document.getElementById('doc-notes').value = '';
+  document.getElementById('doc-file-preview').textContent = '';
+  selectedDocFile = null;
+}
+
+function renderDocs() {
+  const d = getData();
+  const container = document.getElementById('doc-folders-container');
+  const docs = d.docs || {};
+  const folders = Object.keys(docs);
+
+  if (folders.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">📁</div><div class="empty-title">No documents yet</div><div class="empty-desc">Upload plans, certificates and contracts — they'll be stored in Drive.</div></div>`;
+    return;
+  }
+
+  container.innerHTML = folders.map(folder => {
+    const files = docs[folder];
+    return `
+      <div class="doc-folder">
+        <div class="folder-header" onclick="toggleFolder(this)">
+          <div class="folder-left">📁 ${folder}<span class="folder-count">${files.length}</span></div>
+          <span style="color:var(--muted);font-size:12px;">▼</span>
+        </div>
+        <div class="folder-body">
+          ${files.map(f => `
+            <div class="doc-row">
+              <div class="doc-badge doc-${f.type.toLowerCase().includes('pdf')?'pdf':f.type.toLowerCase().includes('dwg')?'dwg':f.type.toLowerCase().match(/jpg|jpeg|png|gif/)?'img':'doc'}">${f.type.substring(0,3)}</div>
+              <div class="doc-info">
+                <div class="doc-name">${f.name}</div>
+                <div class="doc-meta">${f.rev} • ${f.date}${f.notes ? ' • ' + f.notes : ''}</div>
+              </div>
+              ${f.viewLink ? `<a class="doc-drive-link" href="${f.viewLink}" target="_blank">☁️ Open</a>` : '<span style="font-size:11px;color:var(--muted);">No file</span>'}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleFolder(el) { el.nextElementSibling.classList.toggle('open'); }
+
+// ══════════════════════════════════════════════════
+//  INVOICES
+// ══════════════════════════════════════════════════
+async function saveInvoice() {
+  if (!currentProjectId) return;
+  const contractor = document.getElementById('inv-contractor').value.trim();
+  if (!contractor) { showToast('Contractor is required', 'error'); return; }
+
+  getData().invoices.push({
+    id: 'inv_' + Date.now(),
+    num: document.getElementById('inv-num').value || 'INV-' + Date.now(),
+    date: document.getElementById('inv-date').value,
+    contractor,
+    stage: document.getElementById('inv-stage').value,
+    amount: parseFloat(document.getElementById('inv-amount').value) || 0,
+    status: document.getElementById('inv-status').value,
+    dueDate: document.getElementById('inv-due-date').value,
+    notes: document.getElementById('inv-notes').value
+  });
+
+  await saveProjectData();
+  renderInvoices();
+  renderDashboard();
+  closeModal('invoiceModal');
+  showToast('✅ Invoice saved', 'success');
+}
+
+async function markPaid(id) {
+  const inv = getData().invoices.find(i => i.id === id);
+  if (inv) { inv.status = 'paid'; await saveProjectData(); renderInvoices(); renderDashboard(); }
+}
+
+function filterInv(f, btn) {
+  invFilter = f;
+  document.querySelectorAll('.card .btn-outline').forEach(b => { b.style.color=''; b.style.borderColor=''; });
+  if (btn) { btn.style.color = 'var(--accent)'; btn.style.borderColor = 'var(--accent)'; }
+  renderInvoices();
+}
+
+function renderInvoices() {
+  const d = getData();
+  const tbody = document.getElementById('inv-tbody');
+  const list = invFilter === 'all' ? d.invoices : d.invoices.filter(i => i.status === invFilter);
+
+  const total = list.reduce((s, i) => s + i.amount, 0);
+  document.getElementById('inv-total-label').textContent = `${list.length} invoice(s) — Total: $${fmtAmt(total)}`;
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--muted);">No invoices found</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(inv => `
+    <tr>
+      <td><span class="mono">${inv.num}</span></td>
+      <td><strong>${inv.contractor}</strong></td>
+      <td style="color:var(--muted);">${inv.stage || '—'}</td>
+      <td style="color:var(--muted);"><span class="mono">${inv.date || '—'}</span></td>
+      <td><span class="amount-cell">$${fmtAmt(inv.amount)}</span></td>
+      <td><span class="inv-badge inv-${inv.status}">${inv.status}</span></td>
+      <td>${inv.status !== 'paid' ? `<button class="btn btn-outline btn-sm" onclick="markPaid('${inv.id}')">Mark Paid</button>` : '—'}</td>
+    </tr>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  CONSULTANTS
+// ══════════════════════════════════════════════════
+const roleIcons = { Architect:'🏛️','Structural Engineer':'⚙️','Hydraulic Engineer':'💧','Geotechnical Engineer':'🪨','Building Certifier':'✅','Town Planner':'📋','Builder / GC':'🏗️',Electrician:'⚡',Plumber:'🔧',Concreter:'🪨','Framer / Carpenter':'🪵',Roofer:'🏠',Plasterer:'🖌️',Tiler:'🚿',Painter:'🎨',Other:'👤' };
+
+async function saveConsultant() {
+  if (!currentProjectId) return;
+  const name = document.getElementById('con-name').value.trim();
+  const role = document.getElementById('con-role').value;
+  if (!name) { showToast('Name is required', 'error'); return; }
+
+  getData().consultants.push({
+    id: 'con_' + Date.now(),
+    name, role,
+    icon: roleIcons[role] || '👤',
+    company: document.getElementById('con-company').value,
+    phone: document.getElementById('con-phone').value,
+    email: document.getElementById('con-email').value,
+    lic: document.getElementById('con-lic').value
+  });
+
+  await saveProjectData();
+  renderConsultants();
+  closeModal('consultantModal');
+  showToast('✅ Contact saved', 'success');
+}
+
+async function deleteConsultant(id) {
+  if (!confirm('Remove this contact?')) return;
+  const d = getData();
+  d.consultants = d.consultants.filter(c => c.id !== id);
+  await saveProjectData();
+  renderConsultants();
+}
+
+function renderConsultants() {
+  const d = getData();
+  const grid = document.getElementById('consult-grid');
+  if (d.consultants.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">👥</div><div class="empty-title">No contacts yet</div><div class="empty-desc">Add consultants, contractors and trade contacts.</div></div>`;
+    return;
+  }
+  grid.innerHTML = d.consultants.map(c => `
+    <div class="consult-card">
+      <div class="consult-avatar">${c.icon}</div>
+      <div class="consult-name">${c.name}</div>
+      <div class="consult-role">${c.role}</div>
+      ${c.company ? `<div class="consult-company">${c.company}</div>` : ''}
+      <div class="consult-contacts">
+        ${c.phone ? `<span>📞 ${c.phone}</span>` : ''}
+        ${c.email ? `<a href="mailto:${c.email}">✉️ ${c.email}</a>` : ''}
+        ${c.lic ? `<span style="font-family:var(--font-m);font-size:10px;color:var(--muted);">${c.lic}</span>` : ''}
+      </div>
+      <div style="margin-top:12px;">
+        <button class="btn btn-ghost btn-sm" onclick="deleteConsultant('${c.id}')">🗑 Remove</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  MODALS
+// ══════════════════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+function selectColor(el) {
+  document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedColor = el.dataset.color;
+}
+
+// ══════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════
+function fmtAmt(n) {
+  if (!n) return '0';
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'K';
+  return n.toLocaleString();
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  t.innerHTML = `<span>${icons[type]}</span> ${msg}`;
+  t.className = `toast show ${type}`;
+  setTimeout(() => { t.className = 'toast'; }, 3500);
+}
+
+// Set today's date as default for diary and invoice date inputs
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('de-date').value = today;
+  document.getElementById('inv-date').value = today;
+  // Hide topbar action btn until project selected
+  document.getElementById('topbar-action-btn').style.display = 'none';
+});
+</script>
+</body>
+</html>
